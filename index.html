@@ -393,6 +393,9 @@
 
         let courses = [];
         let transferCredits = 8;
+        let unsubCourses = null;
+        let unsubSettings = null;
+
         const defaultCourses = [
             { title: 'Writing & Rhetoric', credits: 3, semester: 'y1f', categories: ['Univ'], completed: true },
             { title: 'Intro Philosophy', credits: 3, semester: 'y1f', categories: ['Univ'], completed: true },
@@ -444,39 +447,58 @@
             { title: 'Free Elective', credits: 4, semester: 'y4s', categories: ['Elective'], completed: false }
         ];
 
-        // 1. Real-time synchronization from Firestore
-        onSnapshot(collection(db, "courses"), async (snapshot) => {
-            courses = [];
-            snapshot.forEach((docSnap) => {
-                courses.push({ id: docSnap.id, ...docSnap.data() });
+        // Function to start syncing data once authenticated
+        function startFirestoreSync() {
+            if (unsubCourses) unsubCourses();
+            if (unsubSettings) unsubSettings();
+
+            // 1. Real-time synchronization from Firestore
+            unsubCourses = onSnapshot(collection(db, "courses"), async (snapshot) => {
+                courses = [];
+                snapshot.forEach((docSnap) => {
+                    courses.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                // If database is empty, seed with default curriculum automatically
+                if (courses.length === 0) {
+                    for (let c of defaultCourses) {
+                        await addDoc(collection(db, "courses"), c);
+                    }
+                    return;
+                }
+
+                renderCourses();
+                updateStats();
+                lucide.createIcons();
+            }, (error) => {
+                console.error("Courses sync error:", error);
             });
 
-            // If database is empty, seed with default curriculum automatically
-            if (courses.length === 0) {
-                for (let c of defaultCourses) {
-                    await addDoc(collection(db, "courses"), c);
-                }
-                return;
-            }
+            // Listen for Transfer Credits Sync
+            unsubSettings = onSnapshot(collection(db, "settings"), (snapshot) => {
+                snapshot.forEach((docSnap) => {
+                    if (docSnap.id === "config" && docSnap.data().transferCredits !== undefined) {
+                        transferCredits = docSnap.data().transferCredits;
+                        const inputEl = document.getElementById("transferCreditsInput");
+                        if (inputEl && document.activeElement !== inputEl) {
+                            inputEl.value = transferCredits;
+                        }
+                        updateStats();
+                    }
+                });
+            }, (error) => {
+                console.error("Settings sync error:", error);
+            });
+        }
 
+        // Function to stop syncing and clear view on logout
+        function stopFirestoreSync() {
+            if (unsubCourses) unsubCourses();
+            if (unsubSettings) unsubSettings();
+            courses = [];
             renderCourses();
             updateStats();
-            lucide.createIcons();
-        });
-
-        // Listen for Transfer Credits Sync
-        onSnapshot(collection(db, "settings"), (snapshot) => {
-            snapshot.forEach((docSnap) => {
-                if (docSnap.id === "config" && docSnap.data().transferCredits !== undefined) {
-                    transferCredits = docSnap.data().transferCredits;
-                    const inputEl = document.getElementById("transferCreditsInput");
-                    if (inputEl && document.activeElement !== inputEl) {
-                        inputEl.value = transferCredits;
-                    }
-                    updateStats();
-                }
-            });
-        });
+        }
 
         // Expose handlers globally
         window.handleFormSubmit = async function(event) {
@@ -554,8 +576,10 @@
 
         // Render & UI Functions
         function renderCourses() {
-            const searchQuery = document.getElementById('searchInput').value.toLowerCase();
-            const categoryFilter = document.getElementById('categoryFilter').value;
+            const searchInput = document.getElementById('searchInput');
+            const categoryFilter = document.getElementById('categoryFilter');
+            const searchQuery = searchInput ? searchInput.value.toLowerCase() : '';
+            const categoryFilterVal = categoryFilter ? categoryFilter.value : 'ALL';
 
             document.querySelectorAll('.course-list').forEach(el => el.innerHTML = '');
 
@@ -564,7 +588,7 @@
 
             [...courses].sort(compareCourses).forEach(course => {
                 const matchesSearch = course.title.toLowerCase().includes(searchQuery);
-                const matchesCategory = categoryFilter === 'ALL' || course.categories.includes(categoryFilter);
+                const matchesCategory = categoryFilterVal === 'ALL' || course.categories.includes(categoryFilterVal);
                 const isDimmed = !(matchesSearch && matchesCategory);
 
                 semesterCredits[course.semester] = (semesterCredits[course.semester] || 0) + course.credits;
@@ -582,18 +606,21 @@
                 if (box) box.textContent = `(${credits} credits)`;
             }
 
-            document.getElementById('year1TotalCredits').textContent = `${yearCredits.y1} Cr`;
-            document.getElementById('year2TotalCredits').textContent = `${yearCredits.y2} Cr`;
-            document.getElementById('year3TotalCredits').textContent = `${yearCredits.y3} Cr`;
-            document.getElementById('year4TotalCredits').textContent = `${yearCredits.y4} Cr`;
+            const y1 = document.getElementById('year1TotalCredits');
+            const y2 = document.getElementById('year2TotalCredits');
+            const y3 = document.getElementById('year3TotalCredits');
+            const y4 = document.getElementById('year4TotalCredits');
+            if (y1) y1.textContent = `${yearCredits.y1} Cr`;
+            if (y2) y2.textContent = `${yearCredits.y2} Cr`;
+            if (y3) y3.textContent = `${yearCredits.y3} Cr`;
+            if (y4) y4.textContent = `${yearCredits.y4} Cr`;
 
-            // Draw icons after every render, including re-renders triggered by drag-and-drop writes
             if (window.lucide) lucide.createIcons();
         }
 
         function createCourseCard(course, isDimmed) {
             const card = document.createElement('div');
-            card.className = `bg-white dark:bg-slate-800 p-2.5 rounded-lg border shadow-xs flex items-center justify-between gap-2 transition-all cursor-grab active:cursor-grabbing ${isDimmed ? 'opacity-30' : 'opacity-100'} ${course.completed ? 'border-slate-200 dark:border-slate-700' : 'border-slate-200 dark:border-slate-700'}`;
+            card.className = `bg-white dark:bg-slate-800 p-2.5 rounded-lg border shadow-xs flex items-center justify-between gap-2 transition-all cursor-grab active:cursor-grabbing ${isDimmed ? 'opacity-30' : 'opacity-100'} border-slate-200 dark:border-slate-700`;
             card.classList.add('course-card');
             card.draggable = true;
             card.dataset.courseId = course.id;
@@ -653,16 +680,20 @@
 
             const withIB = totalPlanned + transferCredits;
 
-            document.getElementById('statTotalPlanned').textContent = totalPlanned;
-            document.getElementById('statCompleted').textContent = completedCount;
+            const tp = document.getElementById('statTotalPlanned');
+            const sc = document.getElementById('statCompleted');
+            const fc = document.getElementById('formulaCalculated');
+            const ft = document.getElementById('formulaTransferCount');
+            const fw = document.getElementById('formulaWithIB');
 
-            document.getElementById('formulaCalculated').textContent = totalPlanned;
-            document.getElementById('formulaTransferCount').textContent = transferCredits;
-            document.getElementById('formulaWithIB').textContent = withIB;
+            if (tp) tp.textContent = totalPlanned;
+            if (sc) sc.textContent = completedCount;
+            if (fc) fc.textContent = totalPlanned;
+            if (ft) ft.textContent = transferCredits;
+            if (fw) fw.textContent = withIB;
         }
 
         // Drag & Drop
-        // Position within a semester is stored in each course's `order` field (multiples of 1000).
         let dragIndicator = null;
         window.draggedCourseId = null;
 
@@ -670,7 +701,6 @@
             return (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER);
         }
 
-        // Returns the card the pointer is above (insert before it), or null to append at the end.
         function getDropBefore(list, clientY) {
             const cards = [...list.querySelectorAll('.course-card')]
                 .filter(c => c.dataset.courseId !== window.draggedCourseId);
@@ -708,8 +738,6 @@
             placeDropIndicator(list, getDropBefore(list, e.clientY));
         };
 
-        // dragleave fires every time the pointer crosses a child card, so clearing here causes flicker.
-        // Feedback is cleared on drop and on dragend instead.
         window.removeDropStyle = function() {};
 
         window.dropCourse = async function(e) {
@@ -729,7 +757,6 @@
             }
             const sourceSemester = moved.semester;
 
-            // New order of the target semester: existing courses (minus the dragged one) with the dragged one inserted
             const targetIds = courses
                 .filter(c => c.semester === targetSemester && c.id !== courseId)
                 .sort(compareCourses)
@@ -746,7 +773,6 @@
                 }
             });
 
-            // If the course left another semester, close the gap it left behind
             if (sourceSemester !== targetSemester) {
                 courses
                     .filter(c => c.semester === sourceSemester && c.id !== courseId)
@@ -819,7 +845,7 @@
         window.toggleDarkMode = function() {
             document.documentElement.classList.toggle('dark');
         };
-       
+        
         // Login Modal Functions
         window.openLoginModal = function() {
             document.getElementById('loginEmail').value = '';
@@ -840,7 +866,6 @@
 
             signInWithEmailAndPassword(auth, email, password)
                 .then((userCredential) => {
-                    // Signed in successfully!
                     console.log("Logged in as:", userCredential.user.email);
                     closeLoginModal();
                 })
@@ -850,7 +875,7 @@
                 });
         };
         
-        // Monitor login state to switch between Login and Logout buttons
+        // Monitor login state to handle UI and secure data syncing
         onAuthStateChanged(auth, (user) => {
             const loginBtn = document.getElementById('loginBtn');
             const logoutBtn = document.getElementById('logoutBtn');
@@ -858,9 +883,13 @@
             if (user) {
                 if (loginBtn) loginBtn.classList.add('hidden');
                 if (logoutBtn) logoutBtn.classList.remove('hidden');
+                // User is authenticated, safe to start syncing Firestore data
+                startFirestoreSync();
             } else {
                 if (loginBtn) loginBtn.classList.remove('hidden');
                 if (logoutBtn) logoutBtn.classList.add('hidden');
+                // User is logged out, stop listeners and clear data view
+                stopFirestoreSync();
             }
         });
 
