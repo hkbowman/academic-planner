@@ -372,7 +372,8 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
         import { getFirestore, collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
-
+        import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+        
         // Your Firebase config (without analytics)
         const firebaseConfig = {
           apiKey: "AIzaSyBTkSL7odr6ck6wspa7HmcCi4ii--rKT3Q",
@@ -385,6 +386,7 @@
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
+        const auth = getAuth(app);
 
         let courses = [];
         let transferCredits = 8;
