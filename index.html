@@ -339,6 +339,34 @@
             </div>
         </div>
     </div>
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden z-50 no-print">
+        <div class="bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 w-full max-w-xs overflow-hidden p-5 space-y-3">
+            <div class="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <i data-lucide="log-in" class="w-4 h-4"></i> Admin Login
+                </h3>
+                <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <form id="loginForm" onsubmit="handleFirebaseLogin(event)" class="space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Email</label>
+                    <input type="email" id="loginEmail" required placeholder="your-email@example.com" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg p-2 text-xs dark:text-white">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 uppercase mb-1">Password</label>
+                    <input type="password" id="loginPassword" required placeholder="••••••••" class="w-full bg-slate-50 dark:bg-slate-700 border border-slate-300 dark:border-slate-600 rounded-lg p-2 text-xs dark:text-white">
+                </div>
+                <div id="loginError" class="text-red-500 text-xs hidden"></div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeLoginModal()" class="px-3 py-1.5 text-xs text-slate-500 hover:text-slate-700 dark:text-slate-400">Cancel</button>
+                    <button type="submit" class="px-3 py-1.5 bg-ndNavy-800 hover:bg-ndNavy-900 text-white font-bold rounded-lg text-xs">Log In</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <!-- Firebase & Application Logic Script -->
     <script type="module">
