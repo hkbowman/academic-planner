@@ -816,6 +816,36 @@
         window.toggleDarkMode = function() {
             document.documentElement.classList.toggle('dark');
         };
+       
+        // Login Modal Functions
+        window.openLoginModal = function() {
+            document.getElementById('loginEmail').value = '';
+            document.getElementById('loginPassword').value = '';
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('loginModal').classList.remove('hidden');
+        };
+
+        window.closeLoginModal = function() {
+            document.getElementById('loginModal').classList.add('hidden');
+        };
+
+        window.handleFirebaseLogin = function(e) {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const errorDiv = document.getElementById('loginError');
+
+            signInWithEmailAndPassword(auth, email, password)
+                .then((userCredential) => {
+                    // Signed in successfully!
+                    console.log("Logged in as:", userCredential.user.email);
+                    closeLoginModal();
+                })
+                .catch((error) => {
+                    errorDiv.textContent = error.message;
+                    errorDiv.classList.remove('hidden');
+                });
+        };
 
         function showNotification(msg) {
             const toast = document.getElementById('notificationToast');
