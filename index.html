@@ -85,8 +85,11 @@
                 <button onclick="window.print()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center gap-1 transition">
                     <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print / PDF
                 </button>
-                <button onclick="openLoginModal()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center gap-1 transition">
+               <button id="loginBtn" onclick="openLoginModal()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center gap-1 transition">
                     <i data-lucide="log-in" class="w-3.5 h-3.5"></i> Login
+                </button>
+                <button id="logoutBtn" onclick="handleFirebaseLogout()" class="px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-medium flex items-center gap-1 transition hidden">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Logout
                 </button>
             </div>
         </div>
@@ -373,6 +376,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-app.js";
         import { getFirestore, collection, onSnapshot, addDoc, doc, updateDoc, deleteDoc, setDoc } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.2.0/firebase-auth.js";
         
         // Your Firebase config (without analytics)
         const firebaseConfig = {
@@ -845,6 +849,29 @@
                     errorDiv.textContent = error.message;
                     errorDiv.classList.remove('hidden');
                 });
+        };
+        
+        // Monitor login state to switch between Login and Logout buttons
+        onAuthStateChanged(auth, (user) => {
+            const loginBtn = document.getElementById('loginBtn');
+            const logoutBtn = document.getElementById('logoutBtn');
+            
+            if (user) {
+                if (loginBtn) loginBtn.classList.add('hidden');
+                if (logoutBtn) logoutBtn.classList.remove('hidden');
+            } else {
+                if (loginBtn) loginBtn.classList.remove('hidden');
+                if (logoutBtn) logoutBtn.classList.add('hidden');
+            }
+        });
+
+        // Logout function triggered by the Logout button
+        window.handleFirebaseLogout = function() {
+            signOut(auth).then(() => {
+                console.log("Successfully logged out");
+            }).catch((error) => {
+                console.error("Logout error:", error);
+            });
         };
 
         function showNotification(msg) {
